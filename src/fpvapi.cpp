@@ -204,6 +204,10 @@ bool load(fpv_log_fn log) {
     cfg.coords = {FPV_AXIS_NEG_Y, FPV_AXIS_POS_Z, FPV_AXIS_POS_X, kUnitsPerMeter};
     cfg.log = log;
     cfg.log_level = FPV_LOG_INFO;
+    // F8 > About; the short name is also the recordings folder (without it
+    // the flights went to recordings/libfpv)
+    cfg.host_title = "libfpv for Portal 2";
+    cfg.host_name = "portal-2-fpv";
     crash::note("fpv_global_init");
     fpvlog::write("libfpv: initialising, data in %s", data_dir.c_str());
     fpv_result r = fpv.fpv_global_init(&cfg);
