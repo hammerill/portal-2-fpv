@@ -21,7 +21,8 @@ if(APPLE)
   set(LIBFPV_BUILD "${LIBFPV_DIR}/build/mac" CACHE PATH "libfpv macOS build dir")
 else()
   # Build with: cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-i686.cmake
-  project(portal2_fpv CXX)
+  # RC: the binaries' VERSIONINFO (src/version.rc)
+  project(portal2_fpv CXX RC)
   if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
     message(FATAL_ERROR "Portal 2 is 32-bit on Windows: configure with cmake/mingw-w64-i686.cmake")
   endif()
@@ -47,13 +48,14 @@ set(CORE_SOURCES
   src/log.cpp
   src/paths.cpp
   src/guest.cpp
+  src/video.cpp
 )
 
 if(APPLE)
-  # portal2-fpv.so: the plugin the game loads (addons/portal2-fpv.vdf). An
+  # libfpv_portal2.so: the plugin the game loads (addons/libfpv.vdf). An
   # arm64 dylib under the name the Linux engine asks for.
   add_library(p2fpv_loader MODULE src/loader_mac.cpp src/log.cpp src/paths.cpp src/guest.cpp src/platform_mac.cpp)
-  set_target_properties(p2fpv_loader PROPERTIES PREFIX "" OUTPUT_NAME "portal2-fpv" SUFFIX ".so")
+  set_target_properties(p2fpv_loader PROPERTIES PREFIX "" OUTPUT_NAME "libfpv_portal2" SUFFIX ".so")
   # core.dylib: the mod itself, hot-reloaded by the plugin.
   add_library(p2fpv_core MODULE ${CORE_SOURCES} src/platform_mac.cpp)
   set_target_properties(p2fpv_core PROPERTIES PREFIX "" OUTPUT_NAME "core" SUFFIX ".dylib")
@@ -63,25 +65,38 @@ if(APPLE)
     target_compile_options(${target} PRIVATE -Wall -Wextra -Wno-unused-parameter)
   endforeach()
 else()
-  # portal2-fpv.dll: the server plugin Portal 2 loads (addons/portal2-fpv.vdf).
+  # libfpv_portal2.dll: the server plugin Portal 2 loads (addons/libfpv.vdf).
   # It owns the log and the D3D9 hook, and hot-reloads the core.
-  add_library(p2fpv_loader SHARED src/loader.cpp src/log.cpp src/paths.cpp src/guest.cpp src/platform_win.cpp)
-  set_target_properties(p2fpv_loader PROPERTIES PREFIX "" OUTPUT_NAME "portal2-fpv")
+  add_library(p2fpv_loader SHARED src/loader.cpp src/log.cpp src/paths.cpp src/guest.cpp src/platform_win.cpp
+              src/loader.rc)
+  set_target_properties(p2fpv_loader PROPERTIES PREFIX "" OUTPUT_NAME "libfpv_portal2")
   target_link_libraries(p2fpv_loader PRIVATE d3d9)
   # core.dll: the mod itself.
-  add_library(p2fpv_core SHARED ${CORE_SOURCES} src/platform_win.cpp)
+  add_library(p2fpv_core SHARED ${CORE_SOURCES} src/platform_win.cpp src/core.rc)
   set_target_properties(p2fpv_core PROPERTIES PREFIX "" OUTPUT_NAME "core")
   target_link_libraries(p2fpv_core PRIVATE winmm d3d9 psapi)
   foreach(target p2fpv_loader p2fpv_core)
     target_compile_definitions(${target} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
-    target_compile_options(${target} PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-cast-function-type)
+    target_compile_options(${target} PRIVATE
+                           $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wno-unused-parameter -Wno-cast-function-type>)
     target_link_options(${target} PRIVATE -static)
   endforeach()
 endif()
 target_compile_definitions(p2fpv_core PRIVATE FPVLOG_APPEND)
 
+# build_info.h: the mod's version and commit, rewritten on every build, for
+# F8 > About (host_build, src/fpvapi.cpp) and the Windows VERSIONINFO.
+set(P2FPV_BUILD_INFO "${CMAKE_BINARY_DIR}/generated/build_info.h")
+add_custom_target(p2fpv_build_info
+  COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DOUT=${P2FPV_BUILD_INFO} -P ${CMAKE_SOURCE_DIR}/cmake/build_info.cmake
+  BYPRODUCTS ${P2FPV_BUILD_INFO}
+  COMMENT "Build info for the About tab")
+
 foreach(target p2fpv_loader p2fpv_core)
-  target_include_directories(${target} PRIVATE src "${LIBFPV_DIR}/include")
+  add_dependencies(${target} p2fpv_build_info)
+  target_include_directories(${target} PRIVATE "${CMAKE_BINARY_DIR}/generated")
+  # docs/renderers: fpv_video_d3d9.h, the video feed's renderer (src/video.cpp)
+  target_include_directories(${target} PRIVATE src "${LIBFPV_DIR}/include" "${LIBFPV_DIR}/docs/renderers")
   # libfpv is loaded at runtime; the header is only used for declarations.
   target_compile_definitions(${target} PRIVATE LIBFPV_STATIC)
   if(P2FPV_KAMIKAZE)

@@ -30,12 +30,12 @@ enum Control : uint32_t { kFireBlue = 1, kFireOrange = 2, kUse = 3, kGrab = 4 };
 
 // --- the drone's entities ------------------------------------------------------------------
 
-const char *const kModel = "models/fpv/quad5.mdl";
+const char *const kModel = "models/libfpv/quad5.mdl";
 // Until the mod's own model is installed: a small prop of the game's.
 const char *const kPlaceholderModel = "models/props_junk/garbage_coffeemug001a_forevergibs.mdl";
-const char *const kModelName = "p2fpv_model";
-const char *const kEyeName = "p2fpv_eye";  // npc_bullseye: what turrets aim at
-const char *const kRelName = "p2fpv_rel";  // ai_relationship: turrets hate it
+const char *const kModelName = "libfpv_model";
+const char *const kEyeName = "libfpv_eye";  // npc_bullseye: what turrets aim at
+const char *const kRelName = "libfpv_rel";  // ai_relationship: turrets hate it
 constexpr float kEyeBehind = 0;            // at the centre: bullets aimed at the drone hit it
 constexpr int kEyeHealth = 100000;
 
@@ -109,41 +109,41 @@ const char *model_path() { return file_exists(kModel) ? kModel : kPlaceholderMod
 
 // The server-side helpers, one call per console command: the console splits
 // lines on ';', and Squirrel needs ';' or a new line between statements.
-const char *const kScript = R"NUT(// portal2-fpv: helpers the plugin calls with "script p2fpv_...()". Written by the mod.
-::p2fpv_place <- function(name, x, y, z, p, yw, r) {
+const char *const kScript = R"NUT(// libfpv for Portal 2: helpers the plugin calls with "script libfpv_...()". Written by the mod.
+::libfpv_place <- function(name, x, y, z, p, yw, r) {
     local e = Entities.FindByName(null, name)
     if (e) { e.SetOrigin(Vector(x, y, z)); e.SetAngles(p, yw, r) }
 }
-::p2fpv_fire_nearest <- function(cls, x, y, z, input, param) {
+::libfpv_fire_nearest <- function(cls, x, y, z, input, param) {
     local e = Entities.FindByClassnameNearest(cls, Vector(x, y, z), 4)
     if (e) EntFireByHandle(e, input, param, 0, null, null)
 }
-::p2fpv_place_nearest <- function(cls, x, y, z, nx, ny, nz, p, yw, r) {
+::libfpv_place_nearest <- function(cls, x, y, z, nx, ny, nz, p, yw, r) {
     local e = Entities.FindByClassnameNearest(cls, Vector(x, y, z), 64)
     if (e) { e.SetOrigin(Vector(nx, ny, nz)); e.SetAngles(p, yw, r) }
 }
-::p2fpv_velocity_nearest <- function(cls, x, y, z, vx, vy, vz, add) {
+::libfpv_velocity_nearest <- function(cls, x, y, z, vx, vy, vz, add) {
     local e = Entities.FindByClassnameNearest(cls, Vector(x, y, z), 4)
     if (!e) return
     if (add) e.SetVelocity(e.GetVelocity() + Vector(vx, vy, vz))
     else e.SetVelocity(Vector(vx, vy, vz))
 }
-::p2fpv_health <- function(name, hp) {
+::libfpv_health <- function(name, hp) {
     local e = Entities.FindByName(null, name)
     if (e) e.SetHealth(hp)
 }
-::p2fpv_sound <- function(name, sound) {
+::libfpv_sound <- function(name, sound) {
     local e = Entities.FindByName(null, name)
     if (e) e.EmitSound(sound)
 }
-::p2fpv_draw_player <- function(on) {
+::libfpv_draw_player <- function(on) {
     local input = on ? "EnableDraw" : "DisableDraw"
     EntFireByHandle(GetPlayer(), input, "", 0, null, null)
     local g = null
     while (g = Entities.FindByClassname(g, "weapon_portalgun"))
         if (g.GetOwner() == GetPlayer() || g.GetMoveParent() == GetPlayer()) EntFireByHandle(g, input, "", 0, null, null)
 }
-::p2fpv_move_player <- function(x, y, z) {
+::libfpv_move_player <- function(x, y, z) {
     GetPlayer().SetOrigin(Vector(x, y, z))
     GetPlayer().SetVelocity(Vector(0, 0, 0))
 }
@@ -152,7 +152,7 @@ const char *const kScript = R"NUT(// portal2-fpv: helpers the plugin calls with 
 }  // namespace
 
 void install_script() {
-    std::string path = paths::game_dir() + "/scripts/vscripts/p2fpv.nut";
+    std::string path = paths::game_dir() + "/scripts/vscripts/libfpv.nut";
     std::string have;
     if (FILE *f = std::fopen(path.c_str(), "rb")) {
         char buf[4096];
@@ -169,7 +169,7 @@ void install_script() {
             fpvlog::write("gameplay: wrote %s", path.c_str());
         }
     }
-    sdk::exec("script_execute p2fpv");
+    sdk::exec("script_execute libfpv");
 }
 
 namespace {
@@ -372,7 +372,7 @@ void use(const fpv_frame &f) {
         return;
     }
     Vector o = sdk::abs_origin(target);
-    sdk::execf("script p2fpv_fire_nearest(\"%s\", %.2f, %.2f, %.2f, \"Press\", \"\")", sdk::classname(target), o.x, o.y,
+    sdk::execf("script libfpv_fire_nearest(\"%s\", %.2f, %.2f, %.2f, \"Press\", \"\")", sdk::classname(target), o.x, o.y,
                o.z);
     g_status = std::string("use: ") + sdk::classname(target);
 }
@@ -401,10 +401,10 @@ void drop(bool fizzled = false) {
     Vector o = sdk::abs_origin(e);
     const char *cls = sdk::classname(e);
     if (fizzled) {
-        sdk::execf("script p2fpv_fire_nearest(\"%s\", %.2f, %.2f, %.2f, \"Dissolve\", \"\")", cls, o.x, o.y, o.z);
+        sdk::execf("script libfpv_fire_nearest(\"%s\", %.2f, %.2f, %.2f, \"Dissolve\", \"\")", cls, o.x, o.y, o.z);
     } else {
-        sdk::execf("script p2fpv_fire_nearest(\"%s\", %.2f, %.2f, %.2f, \"EnableMotion\", \"\")", cls, o.x, o.y, o.z);
-        sdk::execf("script p2fpv_velocity_nearest(\"%s\", %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, false)", cls, o.x, o.y,
+        sdk::execf("script libfpv_fire_nearest(\"%s\", %.2f, %.2f, %.2f, \"EnableMotion\", \"\")", cls, o.x, o.y, o.z);
+        sdk::execf("script libfpv_velocity_nearest(\"%s\", %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, false)", cls, o.x, o.y,
                    o.z, g_cargo.vel.x, g_cargo.vel.y, g_cargo.vel.z);
     }
     g_status = fizzled ? "cargo fizzled" : "dropped";
@@ -448,7 +448,7 @@ void grab(const fpv_frame &f) {
     c.line_length = half + kLineSlack;
     fpv.fpv_drone_set_cargo(drone::handle(), &c);
     const char *cls = sdk::classname(best);
-    sdk::execf("script p2fpv_fire_nearest(\"%s\", %.2f, %.2f, %.2f, \"DisableMotion\", \"\")", cls, o.x, o.y, o.z);
+    sdk::execf("script libfpv_fire_nearest(\"%s\", %.2f, %.2f, %.2f, \"DisableMotion\", \"\")", cls, o.x, o.y, o.z);
     g_status = std::string("carrying ") + cls;
     fpvlog::write("gameplay: grabbed %s, %.0f units away, sphere %.1f", cls, (centre - at).length(), half);
 }
@@ -486,7 +486,7 @@ void impacts(const fpv_frame &f) {
         uint32_t h = e ? sdk::handle_of(e) : 0;
         if (g_cooldown[h] > 0) continue;
         g_cooldown[h] = 0.4f;
-        sdk::execf("script p2fpv_sound(\"%s\", \"SolidMetal.ImpactSoft\")", kModelName);
+        sdk::execf("script libfpv_sound(\"%s\", \"SolidMetal.ImpactSoft\")", kModelName);
         if (!e || h == g_cargo.handle) continue;
         const char *cls = sdk::classname(e);
         if (!grabbable(cls)) continue;
@@ -494,7 +494,7 @@ void impacts(const fpv_frame &f) {
         // a turret knocked over stops shooting, as when Chell does it)
         Vector n(im.normal), push = -n * (im.speed * 0.6f);
         Vector o = sdk::abs_origin(e);
-        sdk::execf("script p2fpv_velocity_nearest(\"%s\", %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, true)", cls, o.x, o.y, o.z,
+        sdk::execf("script libfpv_velocity_nearest(\"%s\", %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, true)", cls, o.x, o.y, o.z,
                    push.x, push.y, push.z + 40);
     }
 }
@@ -639,7 +639,7 @@ void turret_damage() {
     if (!eye || !d) return;
     int hp = sdk::get<int>(eye, "m_iHealth", kEyeHealth);
     if (hp >= kEyeHealth) return;
-    sdk::execf("script p2fpv_health(\"%s\", %d)", kEyeName, kEyeHealth);
+    sdk::execf("script libfpv_health(\"%s\", %d)", kEyeName, kEyeHealth);
     hit(kEyeHealth - hp);
 }
 
@@ -798,7 +798,7 @@ void client_tick(const fpv_frame &f, float dt, bool mouse) {
         if (g_wrecked) drop();
         sdk::execf("ent_fire %s %s", kModelName, g_wrecked ? "DisableDraw" : "EnableDraw");
         // the blast hurt the turrets' target too: not the next drone's damage
-        sdk::execf("script p2fpv_health(\"%s\", %d)", kEyeName, kEyeHealth);
+        sdk::execf("script libfpv_health(\"%s\", %d)", kEyeName, kEyeHealth);
     }
     if (g_wrecked) return;
 
@@ -839,15 +839,15 @@ void server_tick() {
     Vector fwd = qrot(g_drone_q, {1, 0, 0});
     QAngle a = model_angles(g_drone_q);
     Vector eye = g_drone_pos - fwd * kEyeBehind;
-    sdk::execf("script p2fpv_place(\"%s\", %.2f, %.2f, %.2f, 0, 0, 0)", kEyeName, eye.x, eye.y, eye.z);
-    sdk::execf("script p2fpv_place(\"%s\", %.2f, %.2f, %.2f, %.2f, %.2f, %.2f)", kModelName, g_drone_pos.x, g_drone_pos.y,
+    sdk::execf("script libfpv_place(\"%s\", %.2f, %.2f, %.2f, 0, 0, 0)", kEyeName, eye.x, eye.y, eye.z);
+    sdk::execf("script libfpv_place(\"%s\", %.2f, %.2f, %.2f, %.2f, %.2f, %.2f)", kModelName, g_drone_pos.x, g_drone_pos.y,
                g_drone_pos.z, a.pitch, a.yaw, a.roll);
     Vector cp;
     QAngle ca;
     if (cargo_pose(cp, ca)) {
         if (void *e = entity(g_cargo.handle)) {
             Vector o = sdk::abs_origin(e);
-            sdk::execf("script p2fpv_place_nearest(\"%s\", %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f)",
+            sdk::execf("script libfpv_place_nearest(\"%s\", %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f)",
                        sdk::classname(e), o.x, o.y, o.z, cp.x, cp.y, cp.z, ca.pitch, ca.yaw, ca.roll);
         }
     }

@@ -1,4 +1,4 @@
-// The mod's log, portal2-fpv.log next to the DLLs. The loader starts it
+// The mod's log, libfpv_portal2.log next to the DLLs. The loader starts it
 // afresh; the core and libfpv append to it.
 #pragma once
 

@@ -1,0 +1,37 @@
+// VERSIONINFO for the mod's Windows binaries (libfpv's docs/INTEGRATION.md,
+// "Version info in the binaries"): the Details tab of a file's Properties,
+// and what antivirus heuristics read. An unsigned DLL that hooks a game and
+// has no version info scores as more suspicious.
+// The including .rc defines P2FPV_FILE_DESCRIPTION and P2FPV_FILE_NAME.
+#include <winver.h>
+#include "build_info.h"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     P2FPV_BUILD_NUMBER, 0, 0, 0
+PRODUCTVERSION  P2FPV_BUILD_NUMBER, 0, 0, 0
+FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+FILEFLAGS       0
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_DLL
+FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "CompanyName",      "libfpv"
+      VALUE "FileDescription",  P2FPV_FILE_DESCRIPTION
+      VALUE "FileVersion",      P2FPV_BUILD
+      VALUE "InternalName",     P2FPV_FILE_NAME
+      VALUE "OriginalFilename", P2FPV_FILE_NAME
+      VALUE "ProductName",      "libfpv for Portal 2"
+      VALUE "ProductVersion",   P2FPV_BUILD
+      VALUE "LegalCopyright",   "Copyright (c) 2026 portal-2-fpv contributors. GPL-3.0-or-later."
+      VALUE "Comments",         "FPV drone mod for Portal 2 (server plugin), built on libfpv. https://github.com/hammerill/portal-2-fpv"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

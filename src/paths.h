@@ -5,7 +5,7 @@
 namespace paths {
 
 // The folder this module (the loader or the core) was loaded from:
-// "...\Portal 2\portal2\addons\portal2-fpv" ("/" on macOS; "/" joins
+// "...\Portal 2\portal2\addons\libfpv" ("/" on macOS; "/" joins
 // paths on both).
 std::string mod_dir();
 

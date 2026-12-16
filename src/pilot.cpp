@@ -57,7 +57,7 @@ Vector feet() { return sdk::abs_origin(sdk::player()); }
 void draw(bool on) {
     sdk::uncheat("ent_fire");
     sdk::execf("ent_fire !player %s", on ? "EnableDraw" : "DisableDraw");
-    sdk::execf("script p2fpv_draw_player(%d)", on ? 1 : 0);
+    sdk::execf("script libfpv_draw_player(%d)", on ? 1 : 0);
 }
 
 // The game's view vectors (CViewVectors, in server.dll / server.so): the player's movement
@@ -133,7 +133,7 @@ void stop_standing_in(bool go_home) {
     if (go_home) {
         gameplay::install_script();  // a save loaded meanwhile reset the helpers
         Vector at = spot_of_stand_in();
-        sdk::execf("script p2fpv_move_player(%.2f, %.2f, %.2f)", at.x, at.y, at.z + 1);
+        sdk::execf("script libfpv_move_player(%.2f, %.2f, %.2f)", at.x, at.y, at.z + 1);
         g_going_home = true;
         g_home = at;
         g_home_since = platform::ticks_ms();
@@ -185,7 +185,7 @@ void frame(const fpv_frame &f, bool drone_view) {
 void server_tick() {
     if (!g_standing_in || !g_have_drone) return;
     Vector at = g_drone + Vector{0, 0, kFeetAboveDrone};
-    sdk::execf("script p2fpv_move_player(%.2f, %.2f, %.2f)", at.x, at.y, at.z);
+    sdk::execf("script libfpv_move_player(%.2f, %.2f, %.2f)", at.x, at.y, at.z);
     void *p = sdk::player();
     if (Vector *vo = sdk::field<Vector>(p, "m_vecViewOffset")) *vo = g_drone - at;
     if (int *hp = sdk::field<int>(p, "m_iHealth"); hp && *hp < kStandInHealth) {

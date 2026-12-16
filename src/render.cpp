@@ -11,6 +11,7 @@
 #include "log.h"
 #include "paths.h"
 #include "platform.h"
+#include "video.h"
 
 namespace render {
 namespace {
@@ -149,8 +150,8 @@ void draw(IDirect3DDevice9 *dev, const fpv_draw_data &dd) {
 // pixel shader: each grid vertex at output position uv samples the copied
 // scene at c * (1 + k1 r2 + k2 r2^2) / zoom, with |c| = 1 at the corners.
 // The game drew the frame with the widened FOV from frame.camera.
-bool draw_lens(IDirect3DDevice9 *dev, IDirect3DSurface9 *backbuffer, const D3DSURFACE_DESC &desc,
-               const fpv_camera &cam) {
+// A copy of the finished frame in g_scene: the lens and the video feed read it.
+bool copy_scene(IDirect3DDevice9 *dev, IDirect3DSurface9 *backbuffer, const D3DSURFACE_DESC &desc) {
     if (!g_scene || g_scene_w != desc.Width || g_scene_h != desc.Height || g_scene_format != desc.Format) {
         if (g_scene) g_scene->Release();
         g_scene = nullptr;
@@ -163,7 +164,12 @@ bool draw_lens(IDirect3DDevice9 *dev, IDirect3DSurface9 *backbuffer, const D3DSU
     if (FAILED(g_scene->GetSurfaceLevel(0, &copy))) return false;
     HRESULT hr = dev->StretchRect(backbuffer, nullptr, copy, nullptr, D3DTEXF_NONE);
     copy->Release();
-    if (FAILED(hr)) return false;
+    return SUCCEEDED(hr);
+}
+
+bool draw_lens(IDirect3DDevice9 *dev, IDirect3DSurface9 *backbuffer, const D3DSURFACE_DESC &desc,
+               const fpv_camera &cam) {
+    if (!copy_scene(dev, backbuffer, desc)) return false;
 
     const float w = float(desc.Width), h = float(desc.Height), a = w / h;
     const float sx = a / (0.5f * std::sqrt(a * a + 1)), sy = 1 / (0.5f * std::sqrt(a * a + 1));
@@ -298,6 +304,12 @@ void feed_mouse(float w, float h) {
     }
 }
 
+// The video feed's OSD callback: libfpv draw data over the bound target.
+void draw_osd(IDirect3DDevice9 *dev, const fpv_draw_data &dd, float w, float h) {
+    setup_state(dev, w, h);
+    draw(dev, dd);
+}
+
 // Everything setup_state() and draw() change, so it can be put back.
 const D3DRENDERSTATETYPE kRenderStates[] = {
     D3DRS_FILLMODE, D3DRS_SHADEMODE, D3DRS_ZENABLE, D3DRS_ZWRITEENABLE, D3DRS_ALPHATESTENABLE, D3DRS_CULLMODE,
@@ -407,10 +419,14 @@ void frame(IDirect3DDevice9 *dev, bool in_game) {
     bool no_signal = false;
     bool fpv_view = in_game && drone::osd_frame(&snapshot, &no_signal);
     bool lens = fpv_view && !no_signal && (snapshot.camera.distortion_k1 != 0 || snapshot.camera.distortion_k2 != 0);
-    if (fpv_view)
-        osd = fpv.fpv_osd_draw_data(&snapshot, w, h, FPV_OSD_STYLE_ANALOG);
+    // The video feed (F8 > Camera): the goggles draw the lens and the OSD
+    // too. A lost feed is its own snow while the noise is on; with it off,
+    // our static stands in.
+    uint32_t feed = fpv_view ? video::flags(snapshot) : 0;
+    bool goggles = feed && (!no_signal || (feed & FPV_VIDEO_FEED_NOISE)) && video::usable();
+    if (fpv_view && !goggles) osd = fpv.fpv_osd_draw_data(&snapshot, w, h, FPV_OSD_STYLE_ANALOG);
     const fpv_draw_data *overlay = fpv.fpv_overlay_render(dt);
-    if (!lens && !no_signal && (!osd || !osd->list_count) && (!overlay || !overlay->list_count)) {
+    if (!goggles && !lens && !no_signal && (!osd || !osd->list_count) && (!overlay || !overlay->list_count)) {
         save_screenshot(dev, backbuffer, desc);
         backbuffer->Release();
         return;
@@ -431,11 +447,20 @@ void frame(IDirect3DDevice9 *dev, bool in_game) {
     SavedState saved;
     saved.save(dev);
     setup_state(dev, w, h);
-    if (lens && !draw_lens(dev, backbuffer, desc, snapshot.camera)) {
+    if (goggles && !(copy_scene(dev, backbuffer, desc) &&
+                     video::draw(dev, g_scene, desc.Width, desc.Height, desc.Width, desc.Height, snapshot, true,
+                                 &draw_osd))) {
+        static int reported = 0;
+        if (reported++ < 3) fpvlog::write("render: video feed pass failed: the plain view instead");
+        goggles = false;
+        osd = fpv.fpv_osd_draw_data(&snapshot, w, h, FPV_OSD_STYLE_ANALOG);
+    }
+    setup_state(dev, w, h);  // the goggles leave their own state; the overlay needs ours
+    if (!goggles && lens && !draw_lens(dev, backbuffer, desc, snapshot.camera)) {
         static int reported = 0;
         if (reported++ < 3) fpvlog::write("render: fisheye pass failed (format %d)", int(desc.Format));
     }
-    if (no_signal && !draw_static(dev, w, h)) {
+    if (!goggles && no_signal && !draw_static(dev, w, h)) {
         static int reported = 0;
         if (reported++ < 3) fpvlog::write("render: static pass failed");
     }
@@ -449,6 +474,7 @@ void frame(IDirect3DDevice9 *dev, bool in_game) {
 float aspect() { return g_aspect; }
 
 void release() {
+    video::release();
     if (g_scene) g_scene->Release();
     g_scene = nullptr;
     g_scene_w = g_scene_h = 0;

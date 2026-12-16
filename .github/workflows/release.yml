@@ -58,6 +58,8 @@ jobs:
           cmake --build libfpv/build/win32 -j"$(nproc)"
 
       - name: Build the mod
+        env:
+          P2FPV_VERSION: build-${{ github.run_number }}  # the release's tag: F8 > About and VERSIONINFO
         run: |
           cmake -S portal-2-fpv -B portal-2-fpv/build \
             -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/portal-2-fpv/cmake/mingw-w64-i686.cmake" \
@@ -66,18 +68,18 @@ jobs:
           cmake --build portal-2-fpv/build -j"$(nproc)"
 
       # The ZIP mirrors the "Portal 2" folder (the one with portal2.exe):
-      #   portal2/addons/portal2-fpv.vdf          Portal 2 loads the plugin from it
-      #   portal2/addons/portal2-fpv/             the plugin, the core, libfpv
+      #   portal2/addons/libfpv.vdf               Portal 2 loads the plugin from it
+      #   portal2/addons/libfpv/                  the plugin, the core, libfpv
       #   portal2/models/fpv, materials/models/fpv  the drone's model (committed)
       # Settings live in %APPDATA%\libfpv, so extracting over an old build keeps them.
       - name: Package
         run: |
           pkg=dist/pkg/portal2
-          mkdir -p "$pkg/addons/portal2-fpv"
-          cp portal-2-fpv/addons/portal2-fpv.vdf "$pkg/addons/"
-          cp portal-2-fpv/build/portal2-fpv.dll portal-2-fpv/build/core.dll \
-             libfpv/build/win32/libfpv.dll "$pkg/addons/portal2-fpv/"
-          cp libfpv/LICENSE "$pkg/addons/portal2-fpv/libfpv.LICENSE.txt"
+          mkdir -p "$pkg/addons/libfpv"
+          cp portal-2-fpv/addons/libfpv.vdf "$pkg/addons/"
+          cp portal-2-fpv/build/libfpv_portal2.dll portal-2-fpv/build/core.dll \
+             libfpv/build/win32/libfpv.dll "$pkg/addons/libfpv/"
+          cp libfpv/LICENSE "$pkg/addons/libfpv/libfpv.LICENSE.txt"
           cp -r portal-2-fpv/content/. "$pkg/"
           (cd dist/pkg && zip -9r ../portal-2-fpv.zip portal2)
           unzip -l dist/portal-2-fpv.zip
@@ -110,30 +112,32 @@ jobs:
           cmake --build libfpv/build/mac -j"$(sysctl -n hw.ncpu)" --target fpv
 
       - name: Build the mod
+        env:
+          P2FPV_VERSION: build-${{ github.run_number }}  # the release's tag: F8 > About and VERSIONINFO
         run: |
           cmake -S portal-2-fpv -B portal-2-fpv/build/mac -DCMAKE_BUILD_TYPE=Release -DP2FPV_KAMIKAZE=OFF \
             -DLIBFPV_DIR="$GITHUB_WORKSPACE/libfpv"
           cmake --build portal-2-fpv/build/mac -j"$(sysctl -n hw.ncpu)"
 
       # The same layout as the Windows ZIP, for the Steam "Portal 2" folder
-      # that source-recomp's app reads. portal2-fpv.so is an arm64 dylib: the
+      # that source-recomp's app reads. libfpv_portal2.so is an arm64 dylib: the
       # recompiled Linux engine asks for that name, and source-recomp loads
       # it natively. libfpv.dylib is copied, not the symlink chain.
       # Settings live in ~/Library/Application Support/libfpv.
       - name: Package
         run: |
           pkg=dist/pkg/portal2
-          mkdir -p "$pkg/addons/portal2-fpv"
-          cp portal-2-fpv/addons/portal2-fpv.vdf "$pkg/addons/"
-          cp portal-2-fpv/build/mac/portal2-fpv.so portal-2-fpv/build/mac/core.dylib "$pkg/addons/portal2-fpv/"
-          cp -L libfpv/build/mac/libfpv.dylib "$pkg/addons/portal2-fpv/libfpv.dylib"
-          cp libfpv/LICENSE "$pkg/addons/portal2-fpv/libfpv.LICENSE.txt"
+          mkdir -p "$pkg/addons/libfpv"
+          cp portal-2-fpv/addons/libfpv.vdf "$pkg/addons/"
+          cp portal-2-fpv/build/mac/libfpv_portal2.so portal-2-fpv/build/mac/core.dylib "$pkg/addons/libfpv/"
+          cp -L libfpv/build/mac/libfpv.dylib "$pkg/addons/libfpv/libfpv.dylib"
+          cp libfpv/LICENSE "$pkg/addons/libfpv/libfpv.LICENSE.txt"
           cp -R portal-2-fpv/content/. "$pkg/"
-          for f in "$pkg"/addons/portal2-fpv/*.so "$pkg"/addons/portal2-fpv/*.dylib; do
+          for f in "$pkg"/addons/libfpv/*.so "$pkg"/addons/libfpv/*.dylib; do
             lipo -archs "$f" | grep -qx arm64 || { echo "$f is not arm64-only: $(lipo -archs "$f")"; exit 1; }
             codesign --force --sign - "$f"  # ad hoc, as the linker does; explicit after the copy
           done
-          nm -gU "$pkg/addons/portal2-fpv/portal2-fpv.so" | grep -q rt_native_plugin_init
+          nm -gU "$pkg/addons/libfpv/libfpv_portal2.so" | grep -q rt_native_plugin_init
           (cd dist/pkg && zip -9r --symlinks ../portal-2-fpv-macos.zip portal2)
           unzip -l dist/portal-2-fpv-macos.zip
 

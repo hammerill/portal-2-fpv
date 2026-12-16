@@ -4,10 +4,12 @@
 #include <string>
 #include <vector>
 
+#include "build_info.h"
 #include "crash.h"
 #include "log.h"
 #include "paths.h"
 #include "platform.h"
+#include "video.h"
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -204,10 +206,15 @@ bool load(fpv_log_fn log) {
     cfg.coords = {FPV_AXIS_NEG_Y, FPV_AXIS_POS_Z, FPV_AXIS_POS_X, kUnitsPerMeter};
     cfg.log = log;
     cfg.log_level = FPV_LOG_INFO;
+    // video.cpp draws the video feed (noise, the camera's resolution and
+    // aspect) when Windows has the shader compiler: then F8 offers it.
+    if (video::start()) cfg.flags |= FPV_INIT_VIDEO_FEED;
     // F8 > About; the short name is also the recordings folder (without it
     // the flights went to recordings/libfpv)
     cfg.host_title = "libfpv for Portal 2";
     cfg.host_name = "portal-2-fpv";
+    cfg.host_build = P2FPV_BUILD;  // version and commit, generated on every build (build_info.h)
+    cfg.host_url = "https://github.com/hammerill/portal-2-fpv";  // the maintainer's link, checked to load
     crash::note("fpv_global_init");
     fpvlog::write("libfpv: initialising, data in %s", data_dir.c_str());
     fpv_result r = fpv.fpv_global_init(&cfg);

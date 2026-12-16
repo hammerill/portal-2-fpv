@@ -28,7 +28,7 @@ int g_booms = 0;
 
 void explode(const Vector &at) {
     char name[32], origin[64];
-    std::snprintf(name, sizeof name, "p2fpv_boom%d", g_booms++);
+    std::snprintf(name, sizeof name, "libfpv_boom%d", g_booms++);
     std::snprintf(origin, sizeof origin, "%.1f %.1f %.1f", at.x, at.y, at.z);
     void *e = sdk::create_entity("env_explosion");
     if (!e) {

@@ -13,6 +13,7 @@
 #include "log.h"
 #include "pilot.h"
 #include "platform.h"
+#include "video.h"
 #include "render.h"
 #include "world.h"
 
@@ -252,7 +253,7 @@ void move_chell_here() {
     QAngle a = sdk::vectors_angles(Vector(g_frame.camera.forward), Vector(g_frame.camera.up));
     pilot::release();
     kamikaze::cancel();
-    sdk::execf("script p2fpv_move_player(%.2f, %.2f, %.2f)", feet.x, feet.y, feet.z);
+    sdk::execf("script libfpv_move_player(%.2f, %.2f, %.2f)", feet.x, feet.y, feet.z);
     stop();
     sdk::set_view_angles({0, a.yaw, 0});
     fpvlog::write("drone: Chell moved to %.0f %.0f %.0f", feet.x, feet.y, feet.z);
@@ -270,17 +271,27 @@ void update_listener() {
 
 // Vertical FOV for the real aspect (docs/INTEGRATION.md#coordinates-and-the-camera),
 // then Source's horizontal FOV at 4:3, which the engine widens itself.
+// libfpv widens fov_y for the lens at the camera's aspect_hint; redo it for
+// the aspect the lens works on: the screen's, or with the video feed's
+// resolution effect the camera's own picture (4:3 or 16:9, black bars) cut
+// from the middle of the game's frame, where a picture wider than the screen
+// needs a taller frame.
 float source_fov(const fpv_camera &c, float aspect, bool lens) {
-    float fov_y = c.fov_y_degrees;
-    if (lens && (c.distortion_k1 != 0 || c.distortion_k2 != 0)) {
+    float fov_y = c.fov_y_degrees, out = aspect, taller = 1;
+    const fpv_video_feed &vf = g_frame.video_feed;
+    if (lens && (video::flags(g_frame) & FPV_VIDEO_FEED_RESOLUTION) && vf.picture_aspect > 0.1f && video::usable()) {
+        out = vf.picture_aspect;
+        if (out > aspect) taller = out / aspect;
+    }
+    float t = std::tan(fov_y * 3.14159265f / 360.0f);
+    if (lens && (c.distortion_k1 != 0 || c.distortion_k2 != 0) && c.aspect_hint > 0) {
         auto edge = [&](float a) {
             float r2 = 1 / (1 + a * a);
             return (1 + c.distortion_k1 * r2 + c.distortion_k2 * r2 * r2) / (c.distortion_zoom > 0 ? c.distortion_zoom : 1);
         };
-        float t = std::tan(fov_y * 3.14159265f / 360.0f) * edge(c.aspect_hint) / edge(aspect);
-        fov_y = std::atan(t) * 360.0f / 3.14159265f;
+        t *= edge(c.aspect_hint) / edge(out);
     }
-    fov_y = std::min(fov_y, 170.0f);
+    fov_y = std::min(std::atan(t * taller) * 360.0f / 3.14159265f, 170.0f);
     float h43 = 2 * std::atan(std::tan(fov_y * 3.14159265f / 360.0f) * 4.0f / 3.0f) * 180.0f / 3.14159265f;
     return std::min(h43, 175.0f);
 }

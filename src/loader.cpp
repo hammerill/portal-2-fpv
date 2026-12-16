@@ -1,5 +1,5 @@
-// portal2-fpv.dll: the server plugin Portal 2 loads at startup
-// (portal2/addons/portal2-fpv.vdf). A thin, stable shell around core.dll:
+// libfpv_portal2.dll: the server plugin Portal 2 loads at startup
+// (portal2/addons/libfpv.vdf). A thin, stable shell around core.dll:
 //
 // - the log, and libfpv's log callback (libfpv keeps it until the game exits);
 // - the IServerPluginCallbacks the engine calls, forwarded to the core;
@@ -95,28 +95,28 @@ void load_core() {
         return;
     }
     auto get = [m](const char *name) { return reinterpret_cast<void *>(GetProcAddress(m, name)); };
-    auto load = reinterpret_cast<LoadFn>(get("p2fpv_core_load"));
+    auto load = reinterpret_cast<LoadFn>(get("libfpv_core_load"));
     if (!load) {
-        fpvlog::write("loader: the core exports no p2fpv_core_load");
+        fpvlog::write("loader: the core exports no libfpv_core_load");
         FreeLibrary(m);
         return;
     }
     g_core = m;
     g_core_load = load;
-    g_core_unload = reinterpret_cast<VoidFn>(get("p2fpv_core_unload"));
-    g_core_game_frame = reinterpret_cast<GameFrameFn>(get("p2fpv_core_game_frame"));
-    g_core_level_init = reinterpret_cast<LevelInitFn>(get("p2fpv_core_level_init"));
-    g_core_server_activate = reinterpret_cast<VoidFn>(get("p2fpv_core_server_activate"));
-    g_core_level_shutdown = reinterpret_cast<VoidFn>(get("p2fpv_core_level_shutdown"));
+    g_core_unload = reinterpret_cast<VoidFn>(get("libfpv_core_unload"));
+    g_core_game_frame = reinterpret_cast<GameFrameFn>(get("libfpv_core_game_frame"));
+    g_core_level_init = reinterpret_cast<LevelInitFn>(get("libfpv_core_level_init"));
+    g_core_server_activate = reinterpret_cast<VoidFn>(get("libfpv_core_server_activate"));
+    g_core_level_shutdown = reinterpret_cast<VoidFn>(get("libfpv_core_level_shutdown"));
     g_ctx.map_name = g_map.c_str();
     if (!g_core_load(&g_ctx)) {
         fpvlog::write("loader: the core failed to start; it stays loaded but idle");
         return;
     }
     AcquireSRWLockExclusive(&g_render_lock);
-    g_core_present = reinterpret_cast<PresentFn>(get("p2fpv_core_present"));
-    g_core_device_reset = reinterpret_cast<VoidFn>(get("p2fpv_core_device_reset"));
-    g_core_render_release = reinterpret_cast<VoidFn>(get("p2fpv_core_render_release"));
+    g_core_present = reinterpret_cast<PresentFn>(get("libfpv_core_present"));
+    g_core_device_reset = reinterpret_cast<VoidFn>(get("libfpv_core_device_reset"));
+    g_core_render_release = reinterpret_cast<VoidFn>(get("libfpv_core_render_release"));
     ReleaseSRWLockExclusive(&g_render_lock);
     fpvlog::write("loader: core loaded");
 }
@@ -218,7 +218,7 @@ void learn_d3d9_functions() {
     WNDCLASSA wc{};
     wc.lpfnWndProc = DefWindowProcA;
     wc.hInstance = GetModuleHandleA(nullptr);
-    wc.lpszClassName = "portal2-fpv-dummy";
+    wc.lpszClassName = "libfpv-dummy";
     RegisterClassA(&wc);
     HWND wnd = CreateWindowA(wc.lpszClassName, "", WS_OVERLAPPEDWINDOW, 0, 0, 64, 64, nullptr, nullptr, wc.hInstance, nullptr);
     D3DPRESENT_PARAMETERS pp{};
@@ -382,9 +382,32 @@ void CALLBACK bridge_timer(HWND, UINT, UINT_PTR, DWORD) {
     periodic();
 }
 
+// The mod was portal2-fpv before it took libfpv's name. A new ZIP extracted
+// over an old install leaves the old .vdf, and the game would load both
+// plugins: remove it, so the next start is clean, and stay out of the way
+// while the old plugin runs in this session (it may load before or after us).
+bool g_old_plugin = false;
+
+bool old_plugin_loaded() { return GetModuleHandleA("portal2-fpv.dll") != nullptr; }
+
+void remove_old_vdf() {
+    std::string vdf = paths::game_dir() + "/addons/portal2-fpv.vdf";
+    if (GetFileAttributesA(vdf.c_str()) == INVALID_FILE_ATTRIBUTES) return;
+    bool removed = DeleteFileA(vdf.c_str()) != 0;
+    fpvlog::write("loader: the old plugin's addons/portal2-fpv.vdf %s (delete the addons/portal2-fpv folder too)",
+                  removed ? "removed" : "could not be removed");
+}
+
+void step_aside() {
+    if (g_old_plugin) return;
+    g_old_plugin = true;
+    fpvlog::write("loader: the old portal2-fpv plugin is loaded too: idle until the game restarts");
+    unload_core();
+}
+
 void start_console_log() {
     // relative to the game folder (portal2\); the console mirrors to it
-    exec("con_logfile addons/portal2-fpv/fpv-data/console.log");
+    exec("con_logfile addons/libfpv/fpv-data/console.log");
 }
 
 // --- the plugin ----------------------------------------------------------------------
@@ -392,7 +415,12 @@ void start_console_log() {
 class Plugin {
 public:
     virtual bool Load(CreateInterfaceFn interfaceFactory, CreateInterfaceFn gameServerFactory) {
-        fpvlog::write("loader: portal2-fpv %s %s, in %s", __DATE__, __TIME__, paths::mod_dir().c_str());
+        fpvlog::write("loader: libfpv_portal2 %s %s, in %s", __DATE__, __TIME__, paths::mod_dir().c_str());
+        remove_old_vdf();
+        if (old_plugin_loaded()) {
+            fpvlog::write("loader: the old portal2-fpv plugin is loaded: not starting until the game restarts");
+            return false;
+        }
         g_ctx.size = sizeof g_ctx;
         g_ctx.engine_factory = guest::g(reinterpret_cast<void *>(interfaceFactory));
         g_ctx.server_factory = guest::g(reinterpret_cast<void *>(gameServerFactory));
@@ -419,7 +447,7 @@ public:
     }
     virtual void Pause() {}
     virtual void UnPause() {}
-    virtual const char *GetPluginDescription() { return "portal2-fpv: an FPV drone (libfpv)"; }
+    virtual const char *GetPluginDescription() { return "libfpv for Portal 2: an FPV drone"; }
     virtual void LevelInit(const char *map) {
         g_map = map ? map : "";
         g_ctx.map_name = g_map.c_str();
@@ -466,6 +494,8 @@ void periodic() {
     DWORD now = GetTickCount();
     if (now - last_check > 500) {
         last_check = now;
+        if (old_plugin_loaded()) step_aside();
+        if (g_old_plugin) return;
         hook_game_device();
         if (core_changed()) {
             fpvlog::write("loader: new core build, reloading");

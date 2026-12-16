@@ -1,0 +1,3 @@
+#define P2FPV_FILE_DESCRIPTION "libfpv for Portal 2 (plugin loader)"
+#define P2FPV_FILE_NAME "libfpv_portal2.dll"
+#include "version.rc"

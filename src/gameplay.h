@@ -10,7 +10,7 @@
 
 namespace gameplay {
 
-// Writes and runs the VScript helpers (p2fpv_*). Loading a save resets the
+// Writes and runs the VScript helpers (libfpv_*). Loading a save resets the
 // script VM, so call it before relying on them.
 void install_script();
 

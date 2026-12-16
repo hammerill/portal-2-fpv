@@ -32,6 +32,82 @@ docs/INTEGRATION.md or libfpv.h, those win.
 - libfpv extended for this (uncommitted in ~/Projects/libfpv): game controls
   on radio switches, linked portals, pushes, cargo.
 
+## Checklist (libfpv docs/INTEGRATION.md, synced with libfpv 1.9.1 on 2026-12-16)
+
+Each line: **done** (verified in game), **to do**, or **n/a** (why).
+
+Every game:
+- The overlay owns all input while open: **done** on Windows (the cursor's
+  re-centring stubbed, the user command zeroed). To do: check every channel
+  (mouse look, click, wheel, keys) in a level and in the menus; macOS by hand.
+- Lens distortion: **done** (a 64x36 warped grid, no shaders).
+- The video feed: **to do**, built 2026-12-16, not seen in game yet.
+  `src/video.cpp` draws it with libfpv's `fpv_video_d3d9.h` (shaders
+  compiled on a thread by d3dcompiler_47.dll) and opts in with
+  `FPV_INIT_VIDEO_FEED` only when the compiler loads; the FOV follows the
+  camera's picture aspect with the resolution effect. Check: F8 > Camera >
+  Video feed on and off, analog noise, digital, a 4:3 camera on 16:9
+  (bars), signal lost (the feed's snow; with the noise off, our static),
+  and that the game's next frame doesn't flicker (the renderer restores
+  through a D3DSBT_ALL state block, which flickered here once before). macOS:
+  **n/a** for now (no HLSL compiler for source-recomp's Metal device; the
+  mod doesn't opt in, so F8 shows the feed as unavailable).
+- World collision: **done**. Seeing the collision (x-ray): **to do**.
+- No game UI in FPV: **done** for the HUD, viewmodel and crosshair. To do:
+  check captions/subtitles and instructor hints in FPV.
+- OSD disable switch: **to do** (nothing of the game's UI is kept in FPV,
+  so it should hold; flip the switch in game).
+- Wind: **to do** (`fpv_wind_*` unused; funnels are pushes, not wind).
+  Weather: n/a (indoor chambers). Fans and explosions: to do.
+- Damage: **done** for turrets, goo, `trigger_hurt`, fizzlers, impacts.
+  To do: rocket turrets / explosions, lasers burning the props.
+- The drone model: **done** (a compiled .mdl, chase and LOS views).
+- Input (edges, focus, baseline, scancodes): **done** (physical keys).
+- Spawning: **done** (on the floor in front of Chell, 4 units up).
+- Audio: **done** on Windows; macOS not heard yet.
+- Sound effects for reactions: impact bump **done**
+  (`SolidMetal.ImpactSoft`, cooldown), refused **done**
+  (`Portal.Button_Locked`), portal pass **done**. Launch, recall and the
+  camera switch: **to do**.
+- Game controls: **done** (portals, use, grab on radio switches).
+- Replays: **to do** (no `fpv_record_host_data`, ghost, or free camera).
+- About tab: `host_title`, `host_name`, `host_build` **done** (build_info.h,
+  generated on every build; CI sets `P2FPV_VERSION=build-<run>`).
+  `host_url`: **done**, https://github.com/hammerill/portal-2-fpv (given by
+  the maintainer 2026-12-16, loads with 200; also in VERSIONINFO's Comments).
+- Version info in the binaries: **done** (src/version.rc in core.dll and
+  portal2-fpv.dll; objdump shows the resource directory).
+- Label the mod `libfpv`: **to do**, renamed 2026-12-16 (the maintainer
+  agreed), not seen in game yet: `addons/libfpv.vdf`, `addons/libfpv/`
+  with `libfpv_portal2.dll` / `.so` and `libfpv_portal2.log`,
+  `models/libfpv/` and `materials/models/libfpv/` (model recompiled),
+  `scripts/vscripts/libfpv.nut` with `libfpv_*` helpers, entities
+  `libfpv_model` / `libfpv_eye` / `libfpv_rel` / `libfpv_boom<n>`, the
+  core's exports `libfpv_core_*`. The deploy scripts delete the old layout;
+  the loader deletes an old `addons/portal2-fpv.vdf` and stays idle while
+  the old plugin is loaded in the same session (a ZIP extracted over an old
+  install). Kept: `host_name` `portal-2-fpv` (the recordings folder), the
+  release ZIPs' names (download links), `core.dll`, `fpv-data/`.
+- Testing without a human: **done** (devtools autotest, tools/p2.sh).
+
+With a character:
+- The pilot (F, links from the pilot, GPS home): **done**.
+- The piloting pose: **to do**.
+- The player's choices (`fpv_pilot_set_support`): **done** (stand-in).
+- Standing in for the drone: **done** (doors, turrets).
+
+When the game has them:
+- Portals: **done**. Pushes and cargo: **done** (faith plates, funnels,
+  cube on a line).
+- Gravity: **n/a**, Earth's (libfpv's 9.81 m/s^2, not sv_gravity's 600
+  u/s^2, by choice). The player's gravity factor (F8 > Fly > Gravity,
+  libfpv 1.9) needs nothing from the mod, except that the funnel cancels
+  exactly 1x gravity: at 2x the drone sags in a funnel (libfpv has no
+  getter for the factor). Faith plates replace the velocity every tick, so
+  they don't care.
+- Moving surfaces: **to do** (elevators, moving platforms).
+- Cheats: **n/a** (a puzzle game: the drone isn't spent, respawn stays).
+
 ## libfpv changes made for this mod
 
 - `fpv_controls_set` / `fpv_control_poll`: the game's own actions on radio
@@ -90,7 +166,7 @@ docs/INTEGRATION.md or libfpv.h, those win.
   match once in this server.dll). Placement result <= 2 is a success.
 - VScript (server): no EntIndexToHScript; FindByClassnameNearest, FindByName,
   SetOrigin/SetAngles/SetVelocity, EntFireByHandle. The console splits on ';',
-  so the mod writes scripts/vscripts/p2fpv.nut with one helper per action.
+  so the mod writes scripts/vscripts/libfpv.nut with one helper per action.
 
 - Player flags (m_fFlags): FL_NOTARGET is 0x8000 here (Source 2013's 1<<15
   shifted by FL_ANIMDUCKING); writing it on the server makes AI ignore her.
@@ -184,6 +260,19 @@ docs/INTEGRATION.md or libfpv.h, those win.
   TraceFirePortal (result 8 on black metal). Not checked: a portal placed,
   the overlay's mouse by hand, a radio, audio by ear, the Windows build after
   the refactor (it should compile; CI will tell).
+
+- 2026-12-16, synced with libfpv 1.9.1's integration guide: the spec's
+  checklist copied above with each line's state. Added the video feed
+  (src/video.cpp, libfpv's D3D9 renderer; Windows only), `host_build` from
+  a generated build_info.h, and VERSIONINFO in both DLLs. libfpv 1.8-1.9's
+  other changes need nothing here: the Configurator hint is libfpv's own
+  toast, the gravity factor is applied by libfpv (see the checklist's
+  Gravity line), and the D3D11 renderer is for other games. Built (kamikaze
+  and release); nothing checked in game yet.
+
+- 2026-12-16, later: `host_url` set (the maintainer's link), and the mod
+  renamed to `libfpv` in game (see the checklist's label line). After the
+  first deploy of this, restart the game: the loader's name changed.
 
 ## Next — start here
 

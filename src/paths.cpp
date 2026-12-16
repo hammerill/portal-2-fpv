@@ -19,7 +19,7 @@ std::string data_dir() {
 }
 
 std::string game_dir() {
-    std::string d = mod_dir();  // .../portal2/addons/portal2-fpv
+    std::string d = mod_dir();  // .../portal2/addons/libfpv
     for (int i = 0; i < 2; i++) d = d.substr(0, d.find_last_of("\\/"));
     return d;
 }

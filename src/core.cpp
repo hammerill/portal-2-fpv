@@ -1,6 +1,6 @@
-// core.dll: the mod, loaded and hot-reloaded by portal2-fpv.dll (loader.cpp).
-// Everything here runs on the game's main thread, except p2fpv_core_present
-// and p2fpv_core_render_release (the render thread).
+// core.dll: the mod, loaded and hot-reloaded by libfpv_portal2.dll (loader.cpp).
+// Everything here runs on the game's main thread, except libfpv_core_present
+// and libfpv_core_render_release (the render thread).
 #include <atomic>
 #include <cstring>
 
@@ -16,6 +16,7 @@
 #include "platform.h"
 #include "render.h"
 #include "sdk.h"
+#include "video.h"
 #include "world.h"
 
 using namespace coreapi;
@@ -64,8 +65,8 @@ void create_move_entry(void *cpu, guest::addr args, void *) {
     bool r = on_create_move(guest::h(guest::r32(args)), sample_time, guest::at<sdk::CUserCmd>(guest::r32(args + 8)));
     host()->set_return(cpu, r ? 1 : 0);
 }
-guest::addr override_view_fn() { return host()->define("p2fpv.ClientMode.OverrideView", &override_view_entry, nullptr); }
-guest::addr create_move_fn() { return host()->define("p2fpv.ClientMode.CreateMove", &create_move_entry, nullptr); }
+guest::addr override_view_fn() { return host()->define("libfpv.ClientMode.OverrideView", &override_view_entry, nullptr); }
+guest::addr create_move_fn() { return host()->define("libfpv.ClientMode.CreateMove", &create_move_entry, nullptr); }
 #else
 void __thiscall override_view_entry(void *self, sdk::CViewSetup *view) { on_override_view(self, view); }
 bool __thiscall create_move_entry(void *self, float sample_time, sdk::CUserCmd *cmd) {
@@ -121,7 +122,7 @@ bool start() {
 
 extern "C" {
 
-CORE_EXPORT bool p2fpv_core_load(const LoaderContext *ctx) {
+CORE_EXPORT bool libfpv_core_load(const LoaderContext *ctx) {
     g_ctx = *ctx;
 #if P2FPV_RECOMP
     guest::host = static_cast<const RtPluginHost *>(ctx->host);
@@ -132,7 +133,7 @@ CORE_EXPORT bool p2fpv_core_load(const LoaderContext *ctx) {
     return true;
 }
 
-CORE_EXPORT void p2fpv_core_unload() {
+CORE_EXPORT void libfpv_core_unload() {
     if (!g_ready) return;
     drone::unload();
     world::reset();
@@ -140,12 +141,13 @@ CORE_EXPORT void p2fpv_core_unload() {
     g_override_view.restore();
     g_create_move.restore();
     take_f7(false);
+    video::shutdown();  // the shader compile thread runs our code
     g_ready = false;
     fpvlog::write("core: unloaded");
     crash::uninstall();
 }
 
-CORE_EXPORT void p2fpv_core_game_frame(bool) {
+CORE_EXPORT void libfpv_core_game_frame(bool) {
     if (!g_ready) {
         static uint32_t last = 0;
         static int tries = 0;
@@ -159,15 +161,15 @@ CORE_EXPORT void p2fpv_core_game_frame(bool) {
     devtools::tick();
 }
 
-CORE_EXPORT void p2fpv_core_level_init(const char *map) {
+CORE_EXPORT void libfpv_core_level_init(const char *map) {
     if (g_ready) fpvlog::write("core: level %s", map);
 }
 
-CORE_EXPORT void p2fpv_core_server_activate() {
+CORE_EXPORT void libfpv_core_server_activate() {
     if (g_ready) gameplay::server_activate();
 }
 
-CORE_EXPORT void p2fpv_core_level_shutdown() {
+CORE_EXPORT void libfpv_core_level_shutdown() {
     if (!g_ready) return;
     drone::level_shutdown();
     gameplay::level_shutdown();
@@ -175,14 +177,14 @@ CORE_EXPORT void p2fpv_core_level_shutdown() {
     g_in_game = false;
 }
 
-CORE_EXPORT void p2fpv_core_present(IDirect3DDevice9 *dev) {
+CORE_EXPORT void libfpv_core_present(IDirect3DDevice9 *dev) {
     if (g_ready) render::frame(dev, g_in_game);
 }
 
-CORE_EXPORT void p2fpv_core_device_reset() { render::release(); }
+CORE_EXPORT void libfpv_core_device_reset() { render::release(); }
 
 // The loader calls this on the render thread before unloading the core: the
 // D3D9 objects are released where they are used.
-CORE_EXPORT void p2fpv_core_render_release() { render::release(); }
+CORE_EXPORT void libfpv_core_render_release() { render::release(); }
 
 }  // extern "C"

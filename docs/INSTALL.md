@@ -30,14 +30,14 @@ Portal 2/
 ├── portal2.exe
 └── portal2/
     ├── addons/
-    │   ├── portal2-fpv.vdf            (this mod)
-    │   └── portal2-fpv/               (this mod)
-    │       ├── portal2-fpv.dll
+    │   ├── libfpv.vdf                 (this mod)
+    │   └── libfpv/                    (this mod)
+    │       ├── libfpv_portal2.dll
     │       ├── core.dll
     │       ├── libfpv.dll
     │       └── libfpv.LICENSE.txt
-    ├── models/fpv/                    (this mod: the drone)
-    └── materials/models/fpv/          (this mod: the drone)
+    ├── models/libfpv/                 (this mod: the drone)
+    └── materials/models/libfpv/       (this mod: the drone)
 ```
 
 Portal 2 loads the mod by itself at startup; there is nothing to enable.
@@ -61,10 +61,10 @@ starts the game without the mod.
    merge folders, don't replace them).
 
 The files are the same as on Windows, with Mac libraries:
-`addons/portal2-fpv/portal2-fpv.so` (a Mac library: the game's Linux engine
+`addons/libfpv/libfpv_portal2.so` (a Mac library: the game's Linux engine
 asks for that name), `core.dylib` and `libfpv.dylib`. Start **Portal 2 Natif**
 and fly as below. Settings live in `~/Library/Application Support/libfpv`; the
-log is `addons/portal2-fpv/portal2-fpv.log` in the game folder, and the
+log is `addons/libfpv/libfpv_portal2.log` in the game folder, and the
 game's own log is `~/Library/Logs/Portal2Natif.log`. Updating and
 uninstalling are as on Windows, with these files.
 
@@ -121,15 +121,24 @@ fly. Keep the motor protocol on PWM and ARM on AUX1.
 Close the game, download the newest `portal-2-fpv.zip` and extract it over
 the old files. Your settings are kept.
 
+**Updating from a build before the rename** (the mod's files were called
+`portal2-fpv`, now `libfpv`): also delete the old files, listed below. If
+you forget, the new build removes `addons/portal2-fpv.vdf` itself at the
+first start and runs from the next one.
+
+- `addons/portal2-fpv.vdf` and the `addons/portal2-fpv` folder
+- the `models/fpv` and `materials/models/fpv` folders
+- `scripts/vscripts/p2fpv.nut`
+
 ## Uninstalling
 
 In the `Portal 2/portal2` folder, delete:
 
-- `addons/portal2-fpv.vdf`
-- the `addons/portal2-fpv` folder
-- the `models/fpv` folder
-- the `materials/models/fpv` folder
-- `scripts/vscripts/p2fpv.nut` (the mod writes it when it runs)
+- `addons/libfpv.vdf`
+- the `addons/libfpv` folder
+- the `models/libfpv` folder
+- the `materials/models/libfpv` folder
+- `scripts/vscripts/libfpv.nut` (the mod writes it when it runs)
 
 Your radio setup, rates and Betaflight tune are in `%APPDATA%\libfpv`, shared
 with other libfpv games. Delete that folder too if you don't fly any of them.
@@ -137,14 +146,14 @@ with other libfpv games. Delete that folder too if you don't fly any of them.
 ## Something wrong?
 
 - **F7 does nothing / still loads the quicksave:** check that
-  `portal2-fpv.vdf` is in `Portal 2/portal2/addons/` and the
-  `portal2-fpv` folder next to it, not one folder deeper (for example
+  `libfpv.vdf` is in `Portal 2/portal2/addons/` and the
+  `libfpv` folder next to it, not one folder deeper (for example
   `Portal 2/portal-2-fpv/portal2/...`), then restart the game.
 - **The drone is an error model or invisible:** the `models` and
   `materials` folders didn't end up inside `Portal 2/portal2/`; extract
   the ZIP again into the `Portal 2` folder.
 - **Anything else:** look in
-  `Portal 2/portal2/addons/portal2-fpv/portal2-fpv.log` (and
+  `Portal 2/portal2/addons/libfpv/libfpv_portal2.log` (and
   `fpv-data/crash.txt` next to it, if the game crashed), then
   [open an issue](https://github.com/hammerill/portal-2-fpv/issues) and
   attach those files.

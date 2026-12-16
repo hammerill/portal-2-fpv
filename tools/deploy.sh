@@ -5,7 +5,7 @@
 #   tools/deploy.sh          libfpv, the core, the content. A new libfpv goes to
 #                            libfpv-live\ and replaces the running one when the
 #                            new core reloads (src/fpvapi.cpp), within a second;
-#                            portal2-fpv.log says so. The loader takes effect at
+#                            libfpv_portal2.log says so. The loader takes effect at
 #                            the next game start.
 #   tools/deploy.sh core     only core.dll (hot-reloaded)
 #
@@ -21,7 +21,7 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 [ "$(uname)" = Darwin ] && exec "$here/tools/deploy-mac.sh" "$@"
 game="${PORTAL2_DIR:-/mnt/d/SteamLibrary/steamapps/common/Portal 2}"
 libfpv="${LIBFPV_DIR:-$HOME/Projects/libfpv}"
-dest="$game/portal2/addons/portal2-fpv"
+dest="$game/portal2/addons/libfpv"
 mode="${1:-all}"
 [ -f "$here/tools/deploy.local.sh" ] && . "$here/tools/deploy.local.sh"
 case "${LIBFPV_KAMIKAZE_DEV:-}" in 1|true) dev_kamikaze=1 ;; *) dev_kamikaze=0 ;; esac
@@ -61,6 +61,20 @@ if [ "$mod_kflag" != "$kflag" ] || [ "$lib_kflag" != "$kflag" ]; then
   exit 1
 fi
 
+# The mod was portal2-fpv before it took libfpv's name (libfpv's
+# docs/INTEGRATION.md "Label the mod libfpv"): remove the old layout, or the
+# game loads both plugins. A running game keeps its old DLLs locked: then
+# they go at the next deploy after it closes.
+old_layout() {
+  local p="$game/portal2"
+  rm -f "$p/addons/portal2-fpv.vdf" "$p/scripts/vscripts/p2fpv.nut"
+  rm -rf "$p/models/fpv" "$p/materials/models/fpv"
+  if [ -d "$p/addons/portal2-fpv" ]; then
+    rm -rf "$p/addons/portal2-fpv" 2>/dev/null || echo "addons/portal2-fpv (the old name) is in use: close the game and deploy again" >&2
+  fi
+}
+old_layout
+
 mkdir -p "$dest/fpv-data"
 # A running game locks the loader and libfpv, but Windows lets a loaded DLL be
 # renamed: the new one goes in beside it and loads at the next start.
@@ -82,8 +96,8 @@ if [ "$mode" != core ]; then
     cp "$libbuild/libfpv.dll" "$dest/libfpv-live/libfpv-$(date +%s).dll"
     echo "libfpv: new build (the running game switches to it with the core)"
   fi
-  swap "$build/portal2-fpv.dll" "$dest/portal2-fpv.dll"
-  cp "$here/addons/portal2-fpv.vdf" "$game/portal2/addons/portal2-fpv.vdf"
+  swap "$build/libfpv_portal2.dll" "$dest/libfpv_portal2.dll"
+  cp "$here/addons/libfpv.vdf" "$game/portal2/addons/libfpv.vdf"
   if [ -d "$here/content" ]; then cp -r "$here/content/." "$game/portal2/"; fi
 fi
 cp "$build/core.dll" "$dest/core.dll"

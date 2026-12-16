@@ -98,7 +98,7 @@ model/build.sh
 
 ## How it works
 
-- **Loading.** `portal2-fpv.dll` is a server plugin (`IServerPluginCallbacks`).
+- **Loading.** `libfpv_portal2.dll` (in `addons/libfpv/`) is a server plugin (`IServerPluginCallbacks`).
   It stays loaded and hot-reloads `core.dll`, the mod itself, whenever a new
   build appears, so it can be tested without restarting the game. The core
   in turn swaps libfpv: a newer build in `libfpv-live/` replaces the running

@@ -9,7 +9,7 @@
 #   tools/deploy-mac.sh core     only core.dylib (hot-reloaded within a second)
 #
 # The game needs a source-recomp with native plugins (its runtime loads
-# addons/portal2-fpv/portal2-fpv.so, an arm64 dylib, in place of a Linux
+# addons/libfpv/libfpv_portal2.so, an arm64 dylib, in place of a Linux
 # module); docs/INSTALL.md says which.
 #
 # KAMIKAZE=1 (the default here, or 0 in tools/deploy.local.sh) deploys a local
@@ -19,7 +19,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 game="${PORTAL2_DIR:-$HOME/Library/Application Support/Steam/steamapps/common/Portal 2}"
 libfpv="${LIBFPV_DIR:-$HOME/Projects/libfpv}"
-dest="$game/portal2/addons/portal2-fpv"
+dest="$game/portal2/addons/libfpv"
 mode="${1:-all}"
 [ -f "$here/tools/deploy.local.sh" ] && . "$here/tools/deploy.local.sh"
 kamikaze="${KAMIKAZE:-1}"
@@ -50,6 +50,19 @@ if ! out="$(cmake --build "$build" -j"$jobs" 2>&1)"; then
 fi
 echo "$out" | grep -E "warning" || true
 
+# The mod was portal2-fpv before it took libfpv's name (libfpv's
+# docs/INTEGRATION.md "Label the mod libfpv"): remove the old layout, or the
+# game loads both plugins.
+old_layout() {
+  local p="$game/portal2"
+  rm -f "$p/addons/portal2-fpv.vdf" "$p/scripts/vscripts/p2fpv.nut"
+  rm -rf "$p/models/fpv" "$p/materials/models/fpv"
+  if [ -d "$p/addons/portal2-fpv" ]; then
+    rm -rf "$p/addons/portal2-fpv" 2>/dev/null || echo "addons/portal2-fpv (the old name) is in use: close the game and deploy again" >&2
+  fi
+}
+old_layout
+
 mkdir -p "$dest/fpv-data"
 # A loaded dylib may be replaced on disk (a new file, not overwritten in
 # place: the running copy stays mapped); it loads at the next start.
@@ -64,8 +77,8 @@ if [ "$mode" != core ]; then
     cp -L "$lib" "$dest/libfpv-live/libfpv-$(date +%s).dylib"
     echo "libfpv: new build (the running game switches to it with the core)"
   fi
-  put "$build/portal2-fpv.so" "$dest/portal2-fpv.so"
-  cp "$here/addons/portal2-fpv.vdf" "$game/portal2/addons/portal2-fpv.vdf"
+  put "$build/libfpv_portal2.so" "$dest/libfpv_portal2.so"
+  cp "$here/addons/libfpv.vdf" "$game/portal2/addons/libfpv.vdf"
   if [ -d "$here/content" ]; then cp -R "$here/content/." "$game/portal2/"; fi
 fi
 put "$build/core.dylib" "$dest/core.dylib"

@@ -365,8 +365,8 @@ void install_callbacks() {
     }
     addr *vt = guest::at<addr>(g_filter_vtable);
 #if P2FPV_RECOMP
-    vt[0] = guest::host->define("p2fpv.TraceFilter.ShouldHitEntity", &filter_should_hit, nullptr);
-    vt[1] = guest::host->define("p2fpv.TraceFilter.GetTraceType", &filter_trace_type, nullptr);
+    vt[0] = guest::host->define("libfpv.TraceFilter.ShouldHitEntity", &filter_should_hit, nullptr);
+    vt[1] = guest::host->define("libfpv.TraceFilter.GetTraceType", &filter_trace_type, nullptr);
 #else
     vt[0] = g(reinterpret_cast<void *>(&filter_should_hit));
     vt[1] = g(reinterpret_cast<void *>(&filter_trace_type));

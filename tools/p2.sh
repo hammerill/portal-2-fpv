@@ -3,7 +3,7 @@
 #
 #   tools/p2.sh cmd "noclip"        run console commands (one per argument)
 #   tools/p2.sh status              the mod's status.txt
-#   tools/p2.sh log [n]             the last n lines of portal2-fpv.log (40)
+#   tools/p2.sh log [n]             the last n lines of libfpv_portal2.log (40)
 #   tools/p2.sh console [n]         the last n lines of the game console (40)
 #   tools/p2.sh shot [out.png]      a screenshot of the next frame (as the player sees it)
 #   tools/p2.sh dump class...       every field of an entity class (or player / weapon)
@@ -17,15 +17,15 @@ else
   game="${PORTAL2_DIR:-/mnt/d/SteamLibrary/steamapps/common/Portal 2}"
   user="$game"
 fi
-mod="$game/portal2/addons/portal2-fpv"
+mod="$game/portal2/addons/libfpv"
 data="$mod/fpv-data"
 mkdir -p "$data"
 what="${1:-status}"; shift || true
 case "$what" in
   cmd) printf '%s\n' "$@" >> "$data/cmd.txt" ;;
   status) cat "$data/status.txt" ;;
-  log) tail -n "${1:-40}" "$mod/portal2-fpv.log" ;;
-  console) tail -n "${1:-40}" "$user/portal2/addons/portal2-fpv/fpv-data/console.log" ;;
+  log) tail -n "${1:-40}" "$mod/libfpv_portal2.log" ;;
+  console) tail -n "${1:-40}" "$user/portal2/addons/libfpv/fpv-data/console.log" ;;
   shot)
     out="${1:-/tmp/p2shot.png}"
     before="$(ls -t "$data/shots" 2>/dev/null | head -1 || true)"

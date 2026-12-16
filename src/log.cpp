@@ -15,7 +15,7 @@ void write(const char *fmt, ...) {
     // The loader and the core both write this file, so both append; only the
     // loader starts it afresh.
     static FILE *file = [] {
-        std::string path = paths::mod_dir() + "/portal2-fpv.log";
+        std::string path = paths::mod_dir() + "/libfpv_portal2.log";
 #ifndef FPVLOG_APPEND
         if (FILE *f = std::fopen(path.c_str(), "w")) std::fclose(f);
 #endif

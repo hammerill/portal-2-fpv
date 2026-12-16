@@ -1,6 +1,6 @@
 "VertexLitGeneric"
 {
-	"$basetexture" "models/fpv/propblur"
+	"$basetexture" "models/libfpv/propblur"
 	"$translucent" "1"
 	"$nocull" "1"
 }
